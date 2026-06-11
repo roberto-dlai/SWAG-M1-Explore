@@ -100,7 +100,7 @@ underlying section IDs are unchanged)_:
 ├──────────────────────────────────────────────────────────┤
 │ ORDER   the pizza-builder form + live status readout      │  #signup
 ├──────────────────────────────────────────────────────────┤
-│ FOOTER  wordmark · link columns · fine print · ©          │  #footer
+│ FOOTER  wordmark · link column · fine print · ©           │  #footer
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -201,7 +201,7 @@ wraps the control so the **clickable target extends to the label text** _(r7)_.
 language list of what needs fixing. Uses **text + icon**, never color alone.
 (Literal glyphs like "✓" read fine to AT.) _(r7)_
 
-### 4.6 Footer  *(elements: `footer`, link columns of `anchor`s, `paragraph`, wordmark)*
+### 4.6 Footer  *(elements: `footer`, a link column of `anchor`s, `paragraph`, wordmark)*
 - **Wordmark:** "DeepLearning.AI" (coral or black, §5.1) — the brand wordmark
   (swap for a placeholder for a white-label template, see § intro).
 - **Link column:** a single *Menu* column (Our pies → `#features`). _(r10:
