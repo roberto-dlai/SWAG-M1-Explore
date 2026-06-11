@@ -121,7 +121,7 @@
   @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
   .btn:active { transform: translateY(1px); }
   /* primary = coral fill + white text (conversion / signup) */
-  .btn-primary { background: var(--dl-coral); color: #fff; }
+  .btn-primary { background: #1f9d55; color: #fff; }
   .btn-primary:visited { color: #fff; }
   .btn-primary:hover { background: var(--dl-coral-d); }
   /* secondary = teal fill + white text (navigate elsewhere) */
@@ -186,7 +186,9 @@
   .feature-grid {
     display: grid; gap: 1.25rem;
     grid-template-columns: 1fr;
+    align-items: start;
   }
+  .feature-grid .card:nth-child(2) { margin-top: 2.5rem; }
   @media (min-width: 760px) {
     .feature-grid { grid-template-columns: repeat(3, 1fr); }
   }
@@ -475,7 +477,7 @@
             <div class="field" id="field-email">
               <label for="email">Email <span class="req-star" aria-hidden="true">*</span></label>
               <input type="email" id="email" name="email" autocomplete="email"
-                     required aria-required="true" aria-describedby="email-error">
+                     aria-describedby="email-error">
               <span class="error-msg" id="email-error">Enter a valid email like name@example.com.</span>
             </div>
 
@@ -621,11 +623,7 @@
       errors.push({ el: nameEl, msg: "Name is required." });
     } else { setError("field-name", false); }
 
-    if (!emailEl.value.trim()) {
-      setError("field-email", true);
-      document.getElementById("email-error").textContent = "Email is required.";
-      errors.push({ el: emailEl, msg: "Email is required." });
-    } else if (!emailLooksValid(emailEl.value)) {
+    if (emailEl.value.trim() && !emailLooksValid(emailEl.value)) {
       setError("field-email", true);
       document.getElementById("email-error").textContent = "Enter a valid email like name@example.com.";
       errors.push({ el: emailEl, msg: "Enter a valid email address." });
