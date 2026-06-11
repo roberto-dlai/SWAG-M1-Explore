@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build your pizza</title>
+<!--
+  Build-A-Pizza order page, styled with the DeepLearning.AI brand system.
+  Single-file, vanilla, fully offline (file://) — see SPEC.md.
+
+  Brand system (SPEC §5): coral/teal lead, Poppins-lead headings over
+  Open-Sans-lead body, brand colors via CSS custom properties below.
+  Content is a fun pizza-ordering theme; the brand is the visual system.
+
+  Pizza art (SPEC §5.4): flat inline-SVG primitives, kept CORAL-LED — coral
+  sauce, warm-neutral crust, yellow only as small cheese specks. Never a large
+  yellow fill (accents stay accent-sized).
+
+  Fonts: per SPEC §5.2 the offline+budget default is the brand-aligned
+  SYSTEM STACK (Poppins/Open Sans lead each stack, used if installed,
+  graceful fallback otherwise). No network font fetch.
+
+  Logo: placeholder inline-SVG mark + text wordmark "DeepLearning.AI".
+  Swap in the official brand-kit asset before publishing.
+-->
+<style>
+  /* ----- Brand design tokens (SPEC §5.1) ----- */
+  :root {
+    --dl-coral:   #F65B66;  /* primary  — fills + white text only, never text-on-white */
+    --dl-coral-d: #d94854;  /* darker coral for hover/active fills */
+    --dl-teal:    #237B94;  /* secondary — CTAs, accents, passes AA as text */
+    --dl-teal-d:  #1c6678;
+    --dl-teal-bg: #e7f1f4;  /* lightest teal — tag/chip + soft icon tints */
+    --dl-blue:    #1C74EB;  /* links (unvisited) */
+    --dl-text:    #111111;  /* body near-black */
+    --dl-muted:   #4a4f55;  /* secondary text */
+    --dl-line:    #e3e6e9;  /* hairlines/borders */
+    --dl-white:   #ffffff;
+    --dl-bg-soft: #f7f8fa;  /* soft section band */
+
+    /* accents (kept small) */
+    --dl-yellow:  #FAB901;
+    --dl-purple:  #A12F9D;
+    --dl-magenta: #DD3C66;
+
+    /* type — brand hierarchy via system-stack fallbacks (SPEC §5.2) */
+    --font-head: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-body: "Open Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+    --maxw: 1100px;
+    --radius: 12px;
+  }
+
+  /* ----- reset / base ----- */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }   /* SPEC §3/§6 — smooth scroll only when motion is welcome */
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 1rem;            /* 16px body */
+    line-height: 1.6;
+    color: var(--dl-text);
+    background: var(--dl-white);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;         /* safety against incidental horizontal overflow */
+  }
+  h1, h2, h3 { font-family: var(--font-head); font-weight: 600; line-height: 1.15; margin: 0 0 .5em; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.01em; }   /* ~2x body */
+  h2 { font-size: clamp(1.5rem, 3.5vw, 2.1rem); letter-spacing: -0.01em; }
+  h3 { font-size: 1.2rem; }
+  p { margin: 0 0 1rem; }
+  img, svg { max-width: 100%; }
+
+  /* links: blue + underlined (SPEC §5.1, §8 — never color-alone) */
+  a { color: var(--dl-blue); text-decoration: underline; text-underline-offset: 2px; }
+  a:visited { color: var(--dl-teal); }
+  a:hover { text-decoration-thickness: 2px; }
+
+  /* visible focus everywhere (WCAG 2.4.7) */
+  :focus-visible {
+    outline: 3px solid var(--dl-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .wrap { max-width: var(--maxw); margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
+  .band { padding-block: clamp(2.5rem, 7vw, 5rem); }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ----- skip link (WCAG 2.4.1) ----- */
+  .skip-link {
+    position: absolute; left: 1rem; top: -3.5rem;
+    background: var(--dl-text); color: #fff; padding: .6rem 1rem;
+    border-radius: 8px; text-decoration: none; z-index: 100;
+    transition: top .15s ease;
+  }
+  .skip-link:focus { top: 1rem; }
+  @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
+
+  /* ----- buttons ----- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: .4rem;
+    font-family: var(--font-head); font-weight: 600;
+    font-size: 1.1875rem;          /* ≥18.66px so coral fill + white text meets large-text AA (3:1) */
+    line-height: 1.2;
+    padding: .7rem 1.4rem;
+    min-height: 48px;              /* ≥44px target (WCAG 2.5.8) */
+    border-radius: var(--radius);
+    border: 2px solid transparent;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .15s ease, transform .05s ease;
+  }
+  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+  .btn:active { transform: translateY(1px); }
+  /* primary = coral fill + white text (conversion / signup) */
+  .btn-primary { background: var(--dl-coral); color: #fff; }
+  .btn-primary:visited { color: #fff; }
+  .btn-primary:hover { background: var(--dl-coral-d); }
+  /* secondary = teal fill + white text (navigate elsewhere) */
+  .btn-secondary { background: var(--dl-teal); color: #fff; }
+  .btn-secondary:visited { color: #fff; }
+  .btn-secondary:hover { background: var(--dl-teal-d); }
+  /* CTAs are buttons, not links — drop underline */
+  .btn { text-decoration: none; }
+
+  /* ----- header ----- */
+  .site-header {
+    border-bottom: 1px solid var(--dl-line);
+    background: var(--dl-white);
+  }
+  .site-header .wrap {
+    display: flex; align-items: center; gap: 1rem;
+    flex-wrap: wrap;
+    padding-block: .9rem;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 5px;   /* 5px lockup spacing (brand) */
+    text-decoration: none; color: var(--dl-coral);
+    font-family: var(--font-head); font-weight: 600; font-size: 1.15rem;
+    letter-spacing: -0.01em;
+  }
+  .brand:visited { color: var(--dl-coral); }
+  .brand svg { display: block; }
+  .site-nav { margin-left: auto; }
+  .site-nav ul {
+    list-style: none; display: flex; align-items: center; gap: clamp(.75rem, 2vw, 1.5rem);
+    margin: 0; padding: 0; flex-wrap: wrap;
+  }
+  .site-nav a:not(.btn) {
+    font-family: var(--font-head); font-weight: 500; color: var(--dl-text);
+    text-decoration: none; padding: .4rem .2rem; display: inline-block;
+  }
+  .site-nav a:not(.btn):hover { color: var(--dl-teal); text-decoration: underline; }
+  /* On narrow screens the nav drops to its own full-width row and wraps,
+     so the header never forces horizontal overflow. */
+  @media (max-width: 640px) {
+    .site-nav { margin-left: 0; width: 100%; }
+    .site-nav ul { justify-content: flex-start; gap: .5rem 1rem; }
+    .site-nav li:last-child { margin-left: auto; }  /* keep the CTA visually distinct */
+  }
+
+  /* ----- hero ----- */
+  .hero .wrap {
+    display: grid; gap: clamp(1.5rem, 4vw, 3rem);
+    grid-template-columns: 1fr; align-items: center;
+  }
+  .hero-copy .sub { font-size: 1.125rem; color: var(--dl-muted); max-width: 46ch; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.4rem; }
+  .hero-art { display: flex; justify-content: center; }
+  .hero-art svg { width: 100%; max-width: 440px; height: auto; }
+  @media (min-width: 820px) {
+    .hero .wrap { grid-template-columns: 1.05fr .95fr; }
+  }
+
+  /* ----- features ----- */
+  .features { background: var(--dl-bg-soft); }
+  .features h2 { text-align: center; margin-bottom: 2rem; }
+  .feature-grid {
+    display: grid; gap: 1.25rem;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 760px) {
+    .feature-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .card {
+    background: var(--dl-white); border: 1px solid var(--dl-line);
+    border-radius: var(--radius); padding: 1.6rem;
+  }
+  .icon-badge {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--dl-teal-bg);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 1rem;
+  }
+  .card p { margin-bottom: 0; color: var(--dl-muted); }
+  .pie { display: block; margin-bottom: 1rem; }   /* menu pizza illustration */
+
+  /* ----- about ----- */
+  .about-grid { display: grid; gap: 2rem; }
+  .about-copy { max-width: 60ch; }
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1rem; text-align: center; margin-top: .5rem;
+  }
+  .stat .num {
+    font-family: var(--font-head); font-weight: 600;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    color: var(--dl-teal);              /* teal as text passes AA; coral text-on-white avoided */
+    line-height: 1.1;
+  }
+  .stat .lbl { font-size: .95rem; color: var(--dl-muted); }
+
+  /* ----- form ----- */
+  .signup { background: var(--dl-bg-soft); }
+  .signup-inner { max-width: 640px; margin-inline: auto; }
+  .signup h2 { text-align: center; }
+  .signup .sub { text-align: center; color: var(--dl-muted); margin-bottom: 1.5rem; }
+  .form-card {
+    background: var(--dl-white); border: 1px solid var(--dl-line);
+    border-radius: var(--radius); padding: clamp(1.25rem, 4vw, 2rem);
+  }
+  .field { margin-bottom: 1.25rem; }
+  .field > label, .field > .group-label {
+    display: block; font-family: var(--font-head); font-weight: 500;
+    margin-bottom: .35rem;
+  }
+  .req-star { color: var(--dl-magenta); }     /* magenta accent + it's also text "*", not color-alone */
+  .hint { font-size: .85rem; color: var(--dl-muted); margin-top: .25rem; }
+  input[type="text"], input[type="email"], input[type="date"], select {
+    width: 100%; font: inherit; color: var(--dl-text);
+    padding: .65rem .7rem; min-height: 48px;
+    border: 1.5px solid #c7ccd1; border-radius: 8px; background: #fff;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid var(--dl-blue); outline-offset: 1px; border-color: var(--dl-blue);
+  }
+  fieldset { border: 1px solid var(--dl-line); border-radius: 8px; margin: 0; padding: .75rem 1rem 1rem; }
+  legend { font-family: var(--font-head); font-weight: 500; padding-inline: .35rem; }
+  /* checkbox & radio rows — label extends the clickable target (WCAG 2.5.8) */
+  .check-row, .radio-row {
+    display: flex; align-items: flex-start; gap: .6rem;
+    padding: .5rem .25rem; min-height: 44px; cursor: pointer;
+  }
+  .check-row input, .radio-row input { width: 20px; height: 20px; margin-top: .15rem; flex: none; }
+  .form-required-note { font-size: .85rem; color: var(--dl-muted); margin-bottom: 1rem; }
+
+  /* inline field errors */
+  .error-msg { display: none; color: #b3261e; font-size: .9rem; margin-top: .35rem; }
+  .error-msg::before { content: "✗ "; font-weight: 700; }
+  .field.invalid .error-msg { display: block; }
+  .field.invalid input, .field.invalid select { border-color: #b3261e; }
+  .field.invalid fieldset { border-color: #b3261e; }
+
+  /* live status readout (text + icon, never color-alone) */
+  .status {
+    margin-top: 1.25rem; padding: .85rem 1rem; border-radius: 8px;
+    border: 1px solid var(--dl-line); background: #fff; font-weight: 600;
+    font-family: var(--font-head);
+  }
+  .status.is-error   { border-color: #b3261e; background: #fdecea; color: #8a1c16; }
+  .status.is-success { border-color: var(--dl-teal); background: var(--dl-teal-bg); color: var(--dl-teal-d); }
+  .status ul { margin: .5rem 0 0; padding-left: 1.2rem; font-weight: 400; }
+
+  /* ----- footer ----- */
+  .site-footer { background: var(--dl-text); color: #e9ebee; }
+  .site-footer a { color: #d9dde2; }
+  .site-footer a:visited { color: #d9dde2; }
+  .footer-grid {
+    display: grid; gap: 2rem; grid-template-columns: 1fr;
+    padding-block: 3rem 1.5rem;
+  }
+  @media (min-width: 720px) {
+    .footer-grid { grid-template-columns: 2fr 1fr; }
+  }
+  .footer-brand .wordmark {
+    font-family: var(--font-head); font-weight: 600; font-size: 1.15rem; color: #fff;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .footer-brand p { color: #aeb4bc; max-width: 32ch; margin-top: .75rem; }
+  .footer-col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: #aeb4bc; margin-bottom: .8rem; }
+  .footer-col ul { list-style: none; margin: 0; padding: 0; }
+  .footer-col li { margin-bottom: .5rem; }
+  .footer-bottom {
+    border-top: 1px solid #2c3137; padding-block: 1.25rem; color: #aeb4bc; font-size: .9rem;
+  }
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="site-header">
+    <div class="wrap">
+      <!-- LOGO: placeholder mark + text wordmark — swap for official brand asset. -->
+      <a class="brand" href="#hero" aria-label="DeepLearning.AI home">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="28" height="28" rx="7" fill="#F65B66"/>
+          <circle cx="10" cy="11" r="2.4" fill="#fff"/>
+          <circle cx="20" cy="11" r="2.4" fill="#fff"/>
+          <circle cx="15" cy="20" r="2.4" fill="#fff"/>
+          <path d="M10 11 L20 11 L15 20 Z" fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+        <span>DeepLearning.AI</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <ul>
+          <li><a href="#features">Menu</a></li>
+          <li><a href="#about">Why us</a></li>
+          <li><a href="#signup">Order</a></li>
+          <li><a href="#">Sign in</a></li> <!-- TODO: real sign-in URL -->
+          <li><a class="btn btn-primary" href="#signup">Order now</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN ===================== -->
+  <main id="main">
+
+    <!-- ---------- HERO ---------- -->
+    <section id="hero" class="hero band">
+      <div class="wrap">
+        <div class="hero-copy">
+          <h1>Build your pizza. We'll have it ready in 30 minutes.</h1>
+          <p class="sub">Choose your size, pile on whatever toppings you want, and
+            tell us when you'll swing by. We'll take it from there.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#signup">Start your order</a>
+            <a class="btn btn-secondary" href="#features">See the menu</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <!-- Flat, coral-led pizza illustration. Inline SVG, offline-safe.
+               Coral sauce dominates; yellow only as small cheese specks. -->
+          <svg viewBox="0 0 440 340" role="img" aria-label="A freshly made pizza, ready to build">
+            <rect x="20" y="30" width="400" height="280" rx="24" fill="#e7f1f4"/>
+            <!-- pizza: crust ring + coral sauce face -->
+            <circle cx="220" cy="170" r="132" fill="#E0A877"/>
+            <circle cx="220" cy="170" r="112" fill="#F65B66"/>
+            <!-- cheese specks (small yellow accents) -->
+            <circle cx="180" cy="130" r="6" fill="#FAB901"/>
+            <circle cx="262" cy="138" r="5" fill="#FAB901"/>
+            <circle cx="226" cy="196" r="6" fill="#FAB901"/>
+            <circle cx="168" cy="200" r="5" fill="#FAB901"/>
+            <circle cx="286" cy="200" r="5" fill="#FAB901"/>
+            <circle cx="214" cy="110" r="4" fill="#FAB901"/>
+            <!-- pepperoni -->
+            <circle cx="200" cy="160" r="13" fill="#c43c44"/>
+            <circle cx="258" cy="178" r="13" fill="#c43c44"/>
+            <circle cx="186" cy="226" r="12" fill="#c43c44"/>
+            <circle cx="276" cy="146" r="11" fill="#c43c44"/>
+            <!-- basil leaves -->
+            <ellipse cx="236" cy="146" rx="9" ry="5" fill="#2f8f57" transform="rotate(-30 236 146)"/>
+            <ellipse cx="206" cy="200" rx="9" ry="5" fill="#2f8f57" transform="rotate(25 206 200)"/>
+            <ellipse cx="252" cy="214" rx="8" ry="5" fill="#2f8f57" transform="rotate(-15 252 214)"/>
+            <!-- a single slice pulled out to the side -->
+            <g transform="translate(366 232) rotate(18)">
+              <path d="M0 0 L70 -22 A74 74 0 0 1 70 22 Z" fill="#E0A877"/>
+              <path d="M8 0 L62 -16 A56 56 0 0 1 62 16 Z" fill="#F65B66"/>
+              <circle cx="34" cy="-4" r="7" fill="#c43c44"/>
+              <circle cx="50" cy="6" r="4" fill="#FAB901"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- FEATURES ---------- -->
+    <section id="features" class="features band">
+      <div class="wrap">
+        <h2>Our signature pies</h2>
+        <div class="feature-grid">
+          <div class="card">
+            <svg class="pie" width="92" height="92" viewBox="0 0 100 100" role="img" aria-label="The Classic pizza">
+              <circle cx="50" cy="50" r="47" fill="#E0A877"/>
+              <circle cx="50" cy="50" r="39" fill="#F65B66"/>
+              <circle cx="40" cy="42" r="3.5" fill="#FAB901"/>
+              <circle cx="60" cy="40" r="3" fill="#FAB901"/>
+              <circle cx="54" cy="62" r="3.5" fill="#FAB901"/>
+              <circle cx="38" cy="58" r="3" fill="#FAB901"/>
+              <ellipse cx="46" cy="48" rx="7" ry="4" fill="#2f8f57" transform="rotate(-25 46 48)"/>
+              <ellipse cx="60" cy="56" rx="6" ry="4" fill="#2f8f57" transform="rotate(20 60 56)"/>
+            </svg>
+            <h3>The Classic</h3>
+            <p>Tomato, mozzarella, basil. The one we'd order if we could only
+              have one.</p>
+          </div>
+          <div class="card">
+            <svg class="pie" width="92" height="92" viewBox="0 0 100 100" role="img" aria-label="Smoky Pepperoni pizza">
+              <circle cx="50" cy="50" r="47" fill="#E0A877"/>
+              <circle cx="50" cy="50" r="39" fill="#F65B66"/>
+              <circle cx="42" cy="40" r="3" fill="#FAB901"/>
+              <circle cx="62" cy="54" r="3" fill="#FAB901"/>
+              <circle cx="40" cy="40" r="8" fill="#c43c44"/>
+              <circle cx="61" cy="38" r="8" fill="#c43c44"/>
+              <circle cx="50" cy="58" r="8" fill="#c43c44"/>
+              <circle cx="36" cy="60" r="6" fill="#c43c44"/>
+              <circle cx="66" cy="62" r="6" fill="#c43c44"/>
+            </svg>
+            <h3>Smoky Pepperoni</h3>
+            <p>Double pepperoni, charred a little at the edges, the way it's
+              meant to be.</p>
+          </div>
+          <div class="card">
+            <svg class="pie" width="92" height="92" viewBox="0 0 100 100" role="img" aria-label="Garden Heap pizza">
+              <circle cx="50" cy="50" r="47" fill="#E0A877"/>
+              <circle cx="50" cy="50" r="39" fill="#F65B66"/>
+              <circle cx="44" cy="40" r="2.5" fill="#FAB901"/>
+              <circle cx="58" cy="60" r="2.5" fill="#FAB901"/>
+              <ellipse cx="40" cy="44" rx="6" ry="4" fill="#2f8f57" transform="rotate(-20 40 44)"/>
+              <ellipse cx="60" cy="42" rx="6" ry="4" fill="#2f8f57" transform="rotate(30 60 42)"/>
+              <ellipse cx="52" cy="62" rx="6" ry="4" fill="#2f8f57" transform="rotate(-10 52 62)"/>
+              <circle cx="58" cy="48" r="4" fill="#A12F9D"/>
+              <circle cx="40" cy="58" r="4" fill="#A12F9D"/>
+              <circle cx="50" cy="38" r="3.5" fill="#237B94"/>
+              <circle cx="46" cy="52" r="3.5" fill="#237B94"/>
+            </svg>
+            <h3>Garden Heap</h3>
+            <p>Six vegetables, give or take. It almost counts as a salad.
+              Almost.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- ABOUT ---------- -->
+    <section id="about" class="about band">
+      <div class="wrap about-grid">
+        <div class="about-copy">
+          <h2>Why people keep coming back</h2>
+          <p>We're a small kitchen that cares too much about dough. Ours rests for
+            two days before it ever sees the oven, which is the boring secret
+            behind a good crust.</p>
+          <p>Order ahead and it's ready when you walk in.<br>Show up early and
+            you'll catch us still folding boxes.</p>
+          <p>Hungry already? <a href="#signup">Start building</a> and we'll get
+            the oven hot.</p>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="num">2-day</div><div class="lbl">rested dough</div></div>
+          <div class="stat"><div class="num">30-min</div><div class="lbl">pickup</div></div>
+          <div class="stat"><div class="num">4.9★</div><div class="lbl">from regulars</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- SIGNUP FORM ---------- -->
+    <section id="signup" class="signup band">
+      <div class="wrap signup-inner">
+        <h2>Build your order</h2>
+        <p class="sub">Tell us what you want and where to send the receipt.</p>
+
+        <div class="form-card">
+          <form id="signup-form" novalidate>
+            <p class="form-required-note"><span class="req-star">*</span> = required</p>
+
+            <!-- text -->
+            <div class="field" id="field-name">
+              <label for="name">Name <span class="req-star" aria-hidden="true">*</span></label>
+              <input type="text" id="name" name="name" autocomplete="name"
+                     required aria-required="true" aria-describedby="name-error">
+              <span class="error-msg" id="name-error">Please enter your name.</span>
+            </div>
+
+            <!-- email -->
+            <div class="field" id="field-email">
+              <label for="email">Email <span class="req-star" aria-hidden="true">*</span></label>
+              <input type="email" id="email" name="email" autocomplete="email"
+                     required aria-required="true" aria-describedby="email-error">
+              <span class="error-msg" id="email-error">Enter a valid email like name@example.com.</span>
+            </div>
+
+            <!-- radio group: size -->
+            <div class="field" id="field-level">
+              <fieldset>
+                <legend>Pick a size</legend>
+                <label class="radio-row"><input type="radio" name="size" value="personal"> Personal (8")</label>
+                <label class="radio-row"><input type="radio" name="size" value="medium" checked> Medium (12")</label>
+                <label class="radio-row"><input type="radio" name="size" value="sharing"> Sharing (16")</label>
+              </fieldset>
+            </div>
+
+            <!-- select (dropdown): crust -->
+            <div class="field" id="field-topic">
+              <label for="topic">Crust</label>
+              <select id="topic" name="crust">
+                <option value="classic">Classic hand-tossed</option>
+                <option value="thin">Thin &amp; crispy</option>
+                <option value="stuffed">Stuffed</option>
+                <option value="gf">Gluten-free</option>
+              </select>
+            </div>
+
+            <!-- checkboxes: toppings -->
+            <div class="field" id="field-toppings">
+              <fieldset>
+                <legend>Toppings</legend>
+                <label class="check-row"><input type="checkbox" name="toppings" value="pepperoni"> Pepperoni</label>
+                <label class="check-row"><input type="checkbox" name="toppings" value="mushrooms"> Mushrooms</label>
+                <label class="check-row"><input type="checkbox" name="toppings" value="peppers"> Peppers</label>
+                <label class="check-row"><input type="checkbox" name="toppings" value="onion"> Red onion</label>
+                <label class="check-row"><input type="checkbox" name="toppings" value="olives"> Olives</label>
+                <label class="check-row"><input type="checkbox" name="toppings" value="extra-cheese"> Extra cheese (yes, even more)</label>
+              </fieldset>
+            </div>
+
+            <!-- date: pickup -->
+            <div class="field" id="field-date">
+              <label for="start-date">Pickup date</label>
+              <input type="date" id="start-date" name="pickup-date" aria-describedby="date-hint">
+              <span class="hint" id="date-hint">Format: YYYY-MM-DD</span>
+            </div>
+
+            <!-- checkboxes: optional + required pickup confirmation -->
+            <div class="field" id="field-news">
+              <label class="check-row"><input type="checkbox" id="newsletter" name="newsletter"> Email me the occasional deal</label>
+            </div>
+            <div class="field" id="field-terms">
+              <label class="check-row">
+                <input type="checkbox" id="terms" name="pickup-confirm" required aria-required="true" aria-describedby="terms-error">
+                I'll grab it within the hour of my pickup time <span class="req-star" aria-hidden="true">*</span>
+              </label>
+              <span class="error-msg" id="terms-error">Please confirm you'll pick up your order.</span>
+            </div>
+
+            <!-- submit -->
+            <button type="submit" class="btn btn-primary">Place order</button>
+
+            <!-- live status readout: polite by default; switched to alert on error -->
+            <div class="status" id="status" role="status" aria-live="polite" tabindex="-1">
+              Build your pizza and your order shows up here.
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer id="footer" class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <!-- White wordmark on dark footer (brand: white logo on dark). Swap for official asset. -->
+          <span class="wordmark">
+            <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+              <rect x="1" y="1" width="28" height="28" rx="7" fill="#fff"/>
+              <circle cx="10" cy="11" r="2.4" fill="#111"/>
+              <circle cx="20" cy="11" r="2.4" fill="#111"/>
+              <circle cx="15" cy="20" r="2.4" fill="#111"/>
+            </svg>
+            DeepLearning.AI
+          </span>
+          <p>Made by a small kitchen that eats here too.</p>
+        </div>
+
+        <div class="footer-col">
+          <h2>Menu</h2>
+          <ul>
+            <li><a href="#features">Our pies</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">© 2026 DeepLearning.AI.</div>
+    </div>
+  </footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- Smooth-scroll + focus management for in-page anchors (SPEC §3) ---- */
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var id = a.getAttribute("href");
+    if (id === "#") return;                      // inert placeholder links
+    var target = document.querySelector(id);
+    if (!target) return;
+    e.preventDefault();
+    // Move focus without letting the focus jump defeat the smooth scroll.
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+    history.replaceState(null, "", id);
+  });
+
+  /* ---- Form validation (SPEC §7) ---- */
+  var form    = document.getElementById("signup-form");
+  var status  = document.getElementById("status");
+  var nameEl  = document.getElementById("name");
+  var emailEl = document.getElementById("email");
+  var termsEl = document.getElementById("terms");
+
+  // Plausible email: non-empty local part, "@", domain containing a dot.
+  // (Native type=email accepts "a@b" — so the dot-in-domain rule is JS-only.)
+  function emailLooksValid(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+  }
+
+  function setError(fieldId, on) {
+    var field = document.getElementById(fieldId);
+    field.classList.toggle("invalid", on);
+  }
+
+  function validate() {
+    var errors = [];
+
+    if (!nameEl.value.trim()) {
+      setError("field-name", true);
+      errors.push({ el: nameEl, msg: "Name is required." });
+    } else { setError("field-name", false); }
+
+    if (!emailEl.value.trim()) {
+      setError("field-email", true);
+      document.getElementById("email-error").textContent = "Email is required.";
+      errors.push({ el: emailEl, msg: "Email is required." });
+    } else if (!emailLooksValid(emailEl.value)) {
+      setError("field-email", true);
+      document.getElementById("email-error").textContent = "Enter a valid email like name@example.com.";
+      errors.push({ el: emailEl, msg: "Enter a valid email address." });
+    } else { setError("field-email", false); }
+
+    if (!termsEl.checked) {
+      setError("field-terms", true);
+      errors.push({ el: termsEl, msg: "Please confirm you'll pick up your order." });
+    } else { setError("field-terms", false); }
+
+    return errors;
+  }
+
+  // Live recovery: clear a field's error as soon as it becomes valid.
+  nameEl.addEventListener("input", function () {
+    if (nameEl.value.trim()) setError("field-name", false);
+  });
+  emailEl.addEventListener("input", function () {
+    if (emailEl.value.trim() && emailLooksValid(emailEl.value)) setError("field-email", false);
+  });
+  termsEl.addEventListener("change", function () {
+    if (termsEl.checked) setError("field-terms", false);
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();                          // nothing is sent over the network
+    var errors = validate();
+
+    if (errors.length) {
+      // Assertive announcement + visible error summary (text + icon).
+      status.className = "status is-error";
+      status.setAttribute("aria-live", "assertive");
+      status.setAttribute("role", "alert");
+      var items = errors.map(function (er) { return "<li>" + er.msg + "</li>"; }).join("");
+      status.innerHTML = "✗ Please fix the following:<ul>" + items + "</ul>";
+      errors[0].el.focus();                      // focus first invalid field
+    } else {
+      status.className = "status is-success";
+      status.setAttribute("aria-live", "polite");
+      status.setAttribute("role", "status");
+      status.textContent = "✓ Order in. We'll have it boxed and waiting. See you in 30.";
+      status.focus();                            // move focus to confirmation
+    }
+  });
+})();
+</script>
+</body>
+</html>
